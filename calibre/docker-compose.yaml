@@ -1,0 +1,56 @@
+services:
+  calibre-downloader-ts:
+    cap_add:
+    - net_admin
+    container_name: calibre-downloader-ts
+    devices:
+    - /dev/net/tun:/dev/net/tun
+    env_file:
+      - .env.calibredownloader-ts
+    hostname: calibredownloader
+    image: tailscale/tailscale
+    ports:
+    - 8084:8084
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/calibredownloader/tailscale/state:/var/lib/tailscale
+    - /path/to/config/calibredownloader/serveconfig:/config
+  calibre-ts:
+    cap_add:
+    - net_admin
+    container_name: calibre-ts
+    devices:
+    - /dev/net/tun:/dev/net/tun
+    env-file:
+      - .env.calibre-ts
+    hostname: calibre
+    image: tailscale/tailscale
+    ports:
+    - 8083:8083
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/calibre/tailscale/state:/var/lib/tailscale
+    - /path/to/config/calibre/serveconfig:/config
+  calibre-web-automated:
+    container_name: calibre-web-automated
+    env_file:
+      - .env
+      - .env.calibre
+    image: crocodilestick/calibre-web-automated:latest
+    network_mode: service:calibre-ts
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/calibre:/config
+    - /path/to/config/calibre/ingest:/cwa-book-ingest
+    - /path/to/data/media/books:/calibre-library
+    - /path/to/config/calibre/.config/calibre/plugins:/config/.config/calibre/plugins
+  calibre-web-automated-book-downloader:
+    container_name: calibre-web-automated-book-downloader
+    env_file:
+      - .env
+      - .env.calibredownloader
+    image: ghcr.io/calibrain/calibre-web-automated-book-downloader:latest
+    network_mode: service:calibre-downloader-ts
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/calibre/ingest:/cwa-book-ingest

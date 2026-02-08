@@ -1,0 +1,59 @@
+services:
+  database:
+    container_name: immich_postgres
+    env_file:
+      - .env
+    image: tensorchord/pgvecto-rs:pg14-v0.2.0@sha256:90724186f0a3517cf6914295b5ab410db9ce23190a2d9d0b9dd6463e3fa298f0
+    restart: unless-stopped
+    volumes:
+    - /path/to/data/pgdata:/var/lib/postgresql/data
+  immich-microservices:
+    command:
+    - start.sh
+    - microservices
+    container_name: immich_microservices
+    depends_on:
+    - redis
+    - database
+    image: ghcr.io/immich-app/immich-server:release
+    restart: unless-stopped
+    volumes:
+    - /path/to/data/immich/data/uploads:/usr/src/app/upload
+    - /path/to/data/immich/data/images:/photos/images:ro
+    - /etc/localtime:/etc/localtime:ro
+  immich-server:
+    command:
+    - start.sh
+    - immich
+    container_name: immich_server
+    depends_on:
+    - redis
+    - database
+    image: ghcr.io/immich-app/immich-server:release
+    network_mode: service:immich-ts
+    restart: unless-stopped
+    volumes:
+    - /path/to/data/immich/data/uploads:/usr/src/app/upload
+    - /path/to/data/immich/data/images:/photos/images:ro
+    - /etc/localtime:/etc/localtime:ro
+  immich-ts:
+    cap_add:
+    - net_admin
+    container_name: immich-ts
+    devices:
+    - /dev/net/tun:/dev/net/tun
+    env_file: 
+      - .env
+    - TS_STATE_DIR=/var/lib/tailscale
+    - TS_SERVE_CONFIG=/config/serve-config.json
+    - TS_USERSPACE=false
+    hostname: immich
+    image: tailscale/tailscale
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/immich/tailscale/state:/var/lib/tailscale
+    - /path/to/config/immich/serveconfig:/config
+  redis:
+    container_name: immich_redis
+    image: redis:6.2-alpine@sha256:70a7a5b641117670beae0d80658430853896b5ef269ccf00d1827427e3263fa3
+    restart: unless-stopped

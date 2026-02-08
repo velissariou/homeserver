@@ -1,0 +1,87 @@
+networks:
+  nextcloud-aio:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.host_binding_ipv4: 127.0.0.1
+      com.docker.network.driver.mtu: '1280'
+    enable_ipv6: false
+    name: nextcloud-aio
+services:
+  caddy:
+    build:
+      context: . 
+      dockerfile: Caddy.Dockerfile
+    container_name: caddy
+    depends_on:
+      nextcloud_ts:
+        condition: service_healthy
+    env_file: 
+      - .env
+    network_mode: service:nextcloud_ts
+    restart: unless-stopped
+    volumes:
+    - source: ./Caddyfile
+      target: /etc/caddy/Caddyfile
+      type: bind
+    - source: caddy_certs
+      target: /certs
+      type: volume
+    - source: caddy_data
+      target: /data
+      type: volume
+    - source: caddy_config
+      target: /config
+      type: volume
+    - read_only: true
+      source: tailscale_sock
+      target: /var/run/tailscale/
+      type: volume
+  nextcloud-aio-mastercontainer:
+    container_name: nextcloud-aio-mastercontainer
+    env_file:
+      - .env
+    image: ghcr.io/nextcloud-releases/all-in-one:beta
+    init: true
+    networks:
+    - nextcloud-aio
+    ports:
+    - 0.0.0.0:8888:8080
+    restart: always
+    volumes:
+    - nextcloud_aio_mastercontainer:/mnt/docker-aio-config
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+  nextcloud_ts:
+    cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    container_name: nextcloud_ts
+    devices:
+    - /dev/net/tun:/dev/net/tun
+    env_file:
+      - .env
+    - TS_EXTRA_ARGS=--advertise-tags=tag:nextcloud
+    healthcheck:
+      interval: 1s
+      retries: 3
+      start_period: 3s
+      test: tailscale status --peers=false --json | grep 'Online.*true'
+    image: tailscale/tailscale:latest
+    init: true
+    networks:
+    - nextcloud-aio
+    restart: unless-stopped
+    volumes:
+    - source: tailscale
+      target: /var/lib/tailscale
+      type: volume
+    - source: tailscale_sock
+      target: /tmp
+      type: volume
+volumes:
+  caddy_certs: null
+  caddy_config: null
+  caddy_data: null
+  nextcloud_aio_mastercontainer:
+    name: nextcloud_aio_mastercontainer
+  tailscale: null
+  tailscale_sock: null

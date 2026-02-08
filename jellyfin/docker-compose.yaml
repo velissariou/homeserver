@@ -1,0 +1,72 @@
+services:
+  jellyfin:
+    container_name: jellyfin
+    depends_on:
+    - ts-jellyfin
+    devices:
+    - /dev/dri/renderD128:/dev/dri/renderD128
+    env_file: 
+      - .env
+    group_add:
+    - '107'
+    image: jellyfin/jellyfin
+    network_mode: service:ts-jellyfin
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/jellyfin:/config
+    - /path/to/config/jellyfin/cache:/cache
+    - /path/to/data/media/:/media
+  jellyseerr:
+    container_name: jellyseerr
+    depends_on:
+    - ts-jellyseerr
+    env_file: 
+      - .env
+      - .env.jellyseerr
+    healthcheck:
+      interval: 15s
+      retries: 3
+      start_period: 20s
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/status
+        || exit 1
+      timeout: 3s
+    image: ghcr.io/fallenbagel/jellyseerr:latest
+    init: true
+    network_mode: service:ts-jellyseerr
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/jellyseerr:/app/config
+  ts-jellyfin:
+    cap_add:
+    - net_admin
+    - sys_module
+    container_name: ts-jellyfin
+    devices:
+    - /dev/net/tun:/dev/net/tun
+    env_file: 
+      - .env.ts-jellyfin
+    hostname: jellyfin
+    image: tailscale/tailscale:latest
+    ports:
+    - 8096:8096
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/jellyfin/tailscale:/var/lib/tailscale
+    - /path/to/config/jellyfin/serveconfig:/config
+  ts-jellyseerr:
+    cap_add:
+    - net_admin
+    - sys_module
+    container_name: ts-jellyseerr
+    devices:
+    - /dev/net/tun:/dev/net/tun
+    env_file: 
+      - .env.ts-jellyseer
+    hostname: jellyseerr
+    image: tailscale/tailscale:latest
+    ports:
+    - 5055:5055
+    restart: unless-stopped
+    volumes:
+    - /path/to/config/jellyseerr/tailscale:/var/lib/tailscale
+    - /path/to/config/jellyseerr/serveconfig:/config
